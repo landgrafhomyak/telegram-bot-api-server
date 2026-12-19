@@ -2,11 +2,11 @@ name: Build Linux x86_64 and ARM64
 
 on:
   push:
-    branches: [main, master]
+    branches: [proxy-support]
     tags:
       - 'v*'
   pull_request:
-    branches: [main, master]
+    branches: [proxy-support]
   workflow_dispatch:
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
           else
             echo "prerelease=true" >> $GITHUB_OUTPUT
           fi
-  build-x86_64:
+  build-linux-x64:
     name: Build for Linux x86_64
     runs-on: ubuntu-22.04
     steps:
@@ -78,7 +78,7 @@ jobs:
           name: telegram-bot-api-x86_64
           path: build/telegram-bot-api-linux-x86_64
 
-  build-arm64:
+  build-linux-arm64:
     name: Build for Linux ARM64
     runs-on: ubuntu-22.04
     steps:
@@ -175,9 +175,39 @@ jobs:
           name: telegram-bot-api-arm64
           path: build/telegram-bot-api-linux-arm64
 
+  build-windows:
+    name: Build for Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install gperf and dependencies
+        run: |
+          choco install gperf -y
+          vcpkg install openssl:x64-windows-static zlib:x64-windows-static
+
+      - name: Configure and Build
+        run: |
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_FLAGS="/D_ALLOW_KEYWORD_MACROS" `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY="MultiThreaded" `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static ..
+          cmake --build . --config Release --target telegram-bot-api
+
+      - name: Prepare and Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-bot-api-windows-x64
+          path: build/Release/telegram-bot-api.exe
+
   create-release:
     name: Create Release
-    needs: [setup-release-info, build-x86_64, build-arm64]
+    needs: [setup-release-info, build-linux-x64, build-linux-arm64, build-windows]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     steps:
@@ -193,4 +223,5 @@ jobs:
           files: |
             telegram-bot-api-x86_64/telegram-bot-api-linux-x86_64
             telegram-bot-api-arm64/telegram-bot-api-linux-arm64
+            telegram-bot-api-windows-x64/telegram-bot-api.exe
           generate_release_notes: true
