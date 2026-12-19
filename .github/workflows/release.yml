@@ -51,7 +51,7 @@ jobs:
             echo "prerelease=true" >> $GITHUB_OUTPUT
           fi
   build-linux-x64:
-    name: Build for Linux x86_64
+    name: Build for Linux x64
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
@@ -63,20 +63,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake g++ make gperf zlib1g-dev libssl-dev
+
       - name: Build x86_64
         run: |
           mkdir -p build
           cd build
           cmake -DCMAKE_BUILD_TYPE=Release ..
           cmake --build . --target install
+
       - name: Rename artifact
-        run: mv build/telegram-bot-api build/telegram-bot-api-linux-x86_64
+        run: mv build/telegram-bot-api build/telegram-bot-api-linux-x64
 
       - name: Archive artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: telegram-bot-api-x86_64
-          path: build/telegram-bot-api-linux-x86_64
+          name: telegram-bot-api-linux-x64
+          path: build/telegram-bot-api-linux-x64
 
   build-linux-arm64:
     name: Build for Linux ARM64
@@ -87,7 +89,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install cross-compilation dependencies (x86_64)
+      - name: Install cross-compilation dependencies (x64)
         run: |
           sudo apt update
           sudo apt install -y \
@@ -172,7 +174,7 @@ jobs:
       - name: Archive artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: telegram-bot-api-arm64
+          name: telegram-bot-api-linux-arm64
           path: build/telegram-bot-api-linux-arm64
 
   build-windows:
@@ -183,7 +185,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install gperf and dependencies
+      - name: Install dependencies
         run: |
           choco install gperf -y
           vcpkg install openssl:x64-windows-static zlib:x64-windows-static
@@ -199,11 +201,14 @@ jobs:
             -DVCPKG_TARGET_TRIPLET=x64-windows-static ..
           cmake --build . --config Release --target telegram-bot-api
 
+      - name: Rename artifact
+        run: Rename-Item -Path build/Release/telegram-bot-api.exe -NewName build/Release/telegram-bot-api-windows-x64.exe
+
       - name: Prepare and Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: telegram-bot-api-windows-x64
-          path: build/Release/telegram-bot-api.exe
+          path: build/Release/telegram-bot-api-windows-x64.exe
 
   create-release:
     name: Create Release
@@ -221,7 +226,7 @@ jobs:
           tag_name: ${{ needs.setup-release-info.outputs.release-tag-name }}
           prerelease: ${{ needs.setup-release-info.outputs.is-prerelease }}
           files: |
-            telegram-bot-api-x86_64/telegram-bot-api-linux-x86_64
-            telegram-bot-api-arm64/telegram-bot-api-linux-arm64
-            telegram-bot-api-windows-x64/telegram-bot-api.exe
+            telegram-bot-api-linux-x64/telegram-bot-api-linux-x64
+            telegram-bot-api-linux-arm64/telegram-bot-api-linux-arm64
+            telegram-bot-api-windows-x64/telegram-bot-api-windows-x64.exe
           generate_release_notes: true
